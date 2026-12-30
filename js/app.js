@@ -477,7 +477,20 @@ empty = function (icon, t, s, btn) { return '<div class="empty">' + abeHalf() + 
 
 /* Chat dengan Dokter Abe. Percakapan hanya ada di halaman ini dan hilang saat halaman ditutup. */
 var Chat = {
-  log: [], sibuk: false,
+  log: [], sibuk: false, T_INGAT: 7 * 60000, T_AKHIR: 15 * 60000, sejak: 0, tahap: 0,
+  salam: function () { var j = +new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date()) % 24; return 'Selamat ' + (j >= 4 && j < 11 ? 'pagi' : j >= 11 && j < 15 ? 'siang' : j >= 15 && j < 18 ? 'sore' : 'malam'); },
+  penutup: function () { return 'Terima kasih, Insan Awal Brosist, sudah menghubungi RS Awal Bros A. Yani Pekanbaru. Semoga Anda dan keluarga selalu sehat dan bahagia.\nSalam Prima!'; },
+  /* Ucapan penutup pendek dijawab langsung, tanpa layanan AI */
+  pamit: function (q) { return /^(?:(?:ok(?:e|ay)?|baik(?:lah)?|siap|sudah|udah|cukup|itu saja|itu aja|sip)[\s,.!]*)*(?:terima ?kasih|makasih|trima ?kasih|tks|thx|thanks|thank you|sudah cukup|cukup sekian|itu saja|itu aja|selesai|sampai jumpa)(?:[\s,.!]*(?:ya|yah|kak|dok|dokter|abe|min|banyak|atas|bantuannya|infonya|informasinya|jawabannya|sekali|semuanya|so much))*[\s,.!]*$/i.test(q); },
+  pesan: function (t) { Chat.log.push({ r: 'a', t: t, k: 'info', x: 1 }); Chat.gambar(true); var l = document.querySelector('.ch-l'); if (l) l.scrollTop = l.scrollHeight; Chat.tanda(); Sound.play('note'); },
+  tanda: function () { var b = document.querySelector('.tanya'); if (b) b.classList.toggle('ada', !document.querySelector('.ch-l')); },
+  /* Diam 7 menit: ditanya lagi. Diam 15 menit setelahnya: percakapan diakhiri. Memakai jam, bukan hitungan timer, agar tetap tepat saat tab di latar belakang */
+  jaga: function () {
+    if (!Chat.sejak || Chat.sibuk) return; var d = Date.now() - Chat.sejak;
+    if (Chat.tahap === 0 && d >= Chat.T_INGAT) { Chat.tahap = 1; Chat.sejak = Date.now(); Chat.pesan('Kami ingin memastikan apakah Anda masih memerlukan bantuan terkait pesan sebelumnya.\nJika ya, mohon balas pesan ini agar kami dapat segera melanjutkan layanan Anda.\nApabila tidak ada balasan dalam 15 menit ke depan, percakapan akan kami akhiri.\nTerima kasih atas pengertiannya.'); }
+    else if (Chat.tahap === 1 && d >= Chat.T_AKHIR) Chat.akhiri('Karena belum ada balasan, percakapan ini kami akhiri. Anda dapat bertanya lagi kapan saja.\n');
+  },
+  akhiri: function (awal) { Chat.sejak = 0; Chat.tahap = 0; Chat.log.forEach(function (m) { m.x = 1; }); Chat.pesan((awal || '') + Chat.penutup()); },
   id: function () { var k = store('abdh_chat'); if (!/^[\w-]{6,40}$/.test(k || '')) { k = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); store('abdh_chat', k); } return k; },
   muka: function () { return '<span class="muka-abe" aria-hidden="true"><img alt="" src="' + ABE.half[0] + '"></span>'; },
   tombol: function () {
@@ -494,8 +507,7 @@ var Chat = {
   satu: function (m, baru) {
     var c = baru ? ' baru' : ''; if (m.r === 'u') return '<div class="pz u' + c + '">' + esc(m.t) + '</div>';
     var h = Chat.teks(m.t), k = m.k;
-    if (k === 'rs') h += '<div class="asal"><b>Sumber:</b> data RS Awal Bros A. Yani</div>';
-    if (k === 'luar') h += '<div class="asal"><b>Sumber luar, bukan data RS:</b>' + m.s.filter(function (x) { return safeUrl(x.url); }).map(function (x) { return '<a target="_blank" rel="noopener noreferrer" href="' + safeUrl(x.url) + '">' + esc(x.title) + '</a>'; }).join('') + (m.g ? '<iframe title="Saran pencarian Google" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="' + esc('<base target="_blank">' + m.g) + '"></iframe>' : '') + '</div>';
+    if (k === 'luar') h += '<div class="asal"><b>Info kesehatan umum, baca selengkapnya:</b>' + m.s.filter(function (x) { return safeUrl(x.url); }).map(function (x) { return '<a target="_blank" rel="noopener noreferrer" href="' + safeUrl(x.url) + '">' + esc(x.title) + '</a>'; }).join('') + (m.g ? '<iframe title="Saran pencarian Google" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="' + esc('<base target="_blank">' + m.g) + '"></iframe>' : '') + '</div>';
     if (k === 'kosong' || k === 'gagal' || k === 'tidak') h += Chat.cc();
     return (m.e ? Chat.darurat() : '') + '<div class="pz a' + c + '">' + h + '</div>';
   },
@@ -504,24 +516,25 @@ var Chat = {
   },
   gambar: function (baru) {
     var l = document.querySelector('.ch-l'); if (!l) return;
-    l.innerHTML = '<div class="pz a"><p>Halo! Saya Dokter Abe, asisten AI RS Awal Bros A. Yani. Tanyakan dokter, jadwal, layanan, atau informasi kesehatan umum.</p></div>' + Chat.log.map(function (m, i) { return Chat.satu(m, baru && i === Chat.log.length - 1); }).join('') +
+    l.innerHTML = '<div class="pz a"><p>' + Chat.salam() + ', Insan Awal Brosist! Saya Dokter Abe, asisten AI RS Awal Bros A. Yani. Ada yang bisa saya bantu tentang dokter, jadwal, layanan, atau informasi kesehatan umum?</p></div>' + Chat.log.map(function (m, i) { return Chat.satu(m, baru && i === Chat.log.length - 1); }).join('') +
       (Chat.sibuk ? '<div class="pz a"><div class="ketik" role="status" aria-label="Abe sedang mencari jawaban"><i></i><i></i><i></i></div></div>' : '') + (!Chat.log.length ? '<div class="ch-s">' + Chat.saran().map(function (s) { return '<button data-act="chatTanya" data-arg="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div>' : '');
     var u = l.querySelectorAll('.pz.u'), last = u[u.length - 1]; l.scrollTop = last ? last.offsetTop - l.offsetTop - 12 : 0; document.querySelector('.kirim').disabled = Chat.sibuk;
   },
   buka: function () {
     var s = Layer.open('<div class="ch-h">' + Chat.muka() + '<div><h2>Dokter Abe</h2><p>Asisten AI, bukan pengganti dokter</p></div><button class="ib" data-act="close" aria-label="Tutup chat">' + ic('close') + '</button></div><div class="ch-l" aria-live="polite"></div><div class="ch-f"><form><textarea rows="1" maxlength="500" placeholder="Tulis pertanyaan" aria-label="Pertanyaan untuk Dokter Abe"></textarea><button class="kirim" aria-label="Kirim">' + ic('right') + '</button></form><small>Untuk usia 18 tahun ke atas. Jangan menulis nama, NIK, nomor HP, atau rekam medis. Pertanyaan diproses layanan AI pihak ketiga dan jawabannya bisa keliru.</small></div>', 'chat'), t = s.querySelector('textarea'), f = s.querySelector('form');
     s.setAttribute('aria-label', 'Chat dengan Dokter Abe'); var kirim = function () { var q = t.value.trim(); if (!q || Chat.sibuk) return; t.value = ''; t.style.height = ''; Chat.tanya(q); };
-    f.onsubmit = function (e) { e.preventDefault(); kirim(); }; t.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); kirim(); } }; t.oninput = function () { t.style.height = ''; t.style.height = Math.min(t.scrollHeight + 3, 120) + 'px'; };
-    Chat.gambar(); if (matchMedia('(hover:hover)').matches) t.focus();
+    f.onsubmit = function (e) { e.preventDefault(); kirim(); }; t.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); kirim(); } }; t.oninput = function () { if (Chat.sejak) Chat.sejak = Date.now(); t.style.height = ''; t.style.height = Math.min(t.scrollHeight + 3, 120) + 'px'; };
+    Chat.gambar(); Chat.tanda(); if (matchMedia('(hover:hover)').matches) t.focus();
   },
   tanya: function (q) {
-    if (Chat.sibuk) return; var h = Chat.log.filter(function (m) { return m.t && !m.x; }).slice(-6).map(function (m) { return { r: m.r, t: m.t.slice(0, 450) }; }); Chat.log.push({ r: 'u', t: q }); Chat.sibuk = true; Chat.gambar(true);
+    if (Chat.sibuk) return; var h = Chat.log.filter(function (m) { return m.t && !m.x; }).slice(-6).map(function (m) { return { r: m.r, t: m.t.slice(0, 450) }; }); Chat.log.push({ r: 'u', t: q }); Chat.sejak = 0; Chat.tahap = 0; if (Chat.pamit(q)) { Chat.akhiri(); return; } Chat.sibuk = true; Chat.gambar(true);
     Promise.race([api('chatAbe', q, h, Chat.id()), new Promise(function (_, no) { setTimeout(function () { no(new Error('Maaf, jawabannya terlalu lama. Coba lagi sebentar, atau hubungi Customer Care.')); }, 60000); })]).then(function (r) {
-      var t = r.text; if (r.kind === 'kosong') t = 'Saya belum menemukan jawabannya di data RS maupun di sumber tepercaya. Customer Care kami bisa membantu.'; if (r.kind === 'gagal') t = 'Maaf, saya belum bisa menjawab saat ini. Coba lagi sebentar, atau hubungi Customer Care.';
+      var t = r.text; if (r.kind === 'kosong') t = 'Mohon maaf, Insan Awal Brosist, saya belum menemukan jawabannya. Customer Care kami siap membantu.'; if (r.kind === 'gagal') t = 'Mohon maaf, Insan Awal Brosist, saya belum bisa menjawab saat ini. Coba lagi sebentar, atau hubungi Customer Care.';
       Chat.log.push({ r: 'a', t: t, k: r.kind, s: r.sources || [], g: r.suggest, e: r.emergency, x: r.kind === 'gagal' });
-    }, function (e) { Chat.log.push({ r: 'a', t: e.message, k: 'gagal', x: 1 }); }).then(function () { Chat.sibuk = false; Chat.gambar(true); Sound.play('note'); });
+    }, function (e) { Chat.log.push({ r: 'a', t: e.message, k: 'gagal', x: 1 }); }).then(function () { Chat.sibuk = false; Chat.sejak = Date.now(); Chat.gambar(true); Chat.tanda(); Sound.play('note'); });
   }
 };
+setInterval(Chat.jaga, 5000); document.addEventListener('visibilitychange', Chat.jaga);
 Acts.chat = function () { Chat.buka(); }; Acts.chatTanya = function (q) { Chat.tanya(q); };
 (function () {
   var show = App.show, home = Pages.home.render, abeAct = Acts.abe;
