@@ -475,4 +475,60 @@ empty = function (icon, t, s, btn) { return '<div class="empty">' + abeHalf() + 
   var s = document.querySelector('#splash .sp-in'); if (s) s.insertAdjacentHTML('afterbegin', abeHalf());
 })();
 
+/* Chat dengan Dokter Abe. Percakapan hanya ada di halaman ini dan hilang saat halaman ditutup. */
+var Chat = {
+  log: [], sibuk: false,
+  id: function () { var k = store('abdh_chat'); if (!/^[\w-]{6,40}$/.test(k || '')) { k = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); store('abdh_chat', k); } return k; },
+  muka: function () { return '<span class="muka-abe" aria-hidden="true"><img alt="" src="' + ABE.half[0] + '"></span>'; },
+  tombol: function () {
+    var b = document.querySelector('.tanya'); if (!D || !D.ai) { if (b) b.remove(); return; } if (b) return;
+    document.getElementById('layer').insertAdjacentHTML('beforebegin', '<button class="tanya" data-act="chat" aria-haspopup="dialog">' + Chat.muka() + 'Tanya Abe</button>');
+  },
+  /* Teks AI selalu di-escape; hanya paragraf, daftar, dan tebal yang diformat */
+  teks: function (s) {
+    var out = '', li = []; var tutup = function () { if (li.length) out += '<ul><li>' + li.join('</li><li>') + '</li></ul>'; li = []; };
+    lines(s).forEach(function (l) { var m = /^(?:[-*•]|\d+[.)])\s+(.*)$/.exec(l), t = esc(m ? m[1] : l.replace(/^#+\s*/, '')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, ''); if (m) li.push(t); else { tutup(); out += '<p>' + t + '</p>'; } }); tutup(); return out;
+  },
+  cc: function () { var w = waLink('Halo Customer Care RS Awal Bros A. Yani, saya ingin bertanya.'); return w ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(w) + '">' + ic('chat') + 'WhatsApp Customer Care</a>' : ''; },
+  darurat: function () { var n = D.profile.EMERGENCY || D.profile.PHONE || ''; return '<div class="drr" role="alert"><b>Bila ini keadaan darurat, jangan menunggu jawaban chat.</b><br>Segera ke IGD terdekat atau telepon sekarang.<br>' + (n ? '<a class="btn" href="tel:' + telNo(n) + '">' + 'RS: ' + esc(n) + '</a>' : '') + '<a class="btn" href="tel:119">Darurat medis: 119</a></div>'; },
+  satu: function (m, baru) {
+    var c = baru ? ' baru' : ''; if (m.r === 'u') return '<div class="pz u' + c + '">' + esc(m.t) + '</div>';
+    var h = Chat.teks(m.t), k = m.k;
+    if (k === 'rs') h += '<div class="asal"><b>Sumber:</b> data RS Awal Bros A. Yani</div>';
+    if (k === 'luar') h += '<div class="asal"><b>Sumber luar, bukan data RS:</b>' + m.s.filter(function (x) { return safeUrl(x.url); }).map(function (x) { return '<a target="_blank" rel="noopener noreferrer" href="' + safeUrl(x.url) + '">' + esc(x.title) + '</a>'; }).join('') + (m.g ? '<iframe title="Saran pencarian Google" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="' + esc('<base target="_blank">' + m.g) + '"></iframe>' : '') + '</div>';
+    if (k === 'kosong' || k === 'gagal' || k === 'tidak') h += Chat.cc();
+    return (m.e ? Chat.darurat() : '') + '<div class="pz a' + c + '">' + h + '</div>';
+  },
+  saran: function () {
+    var l = []; if (D.schedules.length) l.push('Dokter siapa yang praktik hari ini?'); if (D.rooms.length) l.push('Kamar rawat inap apa saja yang tersedia?'); if (D.partners.insurance.length) l.push('Asuransi apa saja yang bekerja sama?'); if (D.services.length) l.push('Apa saja layanan unggulannya?'); if (D.profile.ADDRESS) l.push('Di mana alamat dan nomor teleponnya?'); l.push('Bagaimana cara mencegah darah tinggi?'); return l.slice(0, 4);
+  },
+  gambar: function (baru) {
+    var l = document.querySelector('.ch-l'); if (!l) return;
+    l.innerHTML = '<div class="pz a"><p>Halo! Saya Dokter Abe, asisten AI RS Awal Bros A. Yani. Tanyakan dokter, jadwal, layanan, atau informasi kesehatan umum.</p></div>' + Chat.log.map(function (m, i) { return Chat.satu(m, baru && i === Chat.log.length - 1); }).join('') +
+      (Chat.sibuk ? '<div class="pz a"><div class="ketik" role="status" aria-label="Abe sedang mencari jawaban"><i></i><i></i><i></i></div></div>' : '') + (!Chat.log.length ? '<div class="ch-s">' + Chat.saran().map(function (s) { return '<button data-act="chatTanya" data-arg="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div>' : '');
+    var u = l.querySelectorAll('.pz.u'), last = u[u.length - 1]; l.scrollTop = last ? last.offsetTop - l.offsetTop - 12 : 0; document.querySelector('.kirim').disabled = Chat.sibuk;
+  },
+  buka: function () {
+    var s = Layer.open('<div class="ch-h">' + Chat.muka() + '<div><h2>Dokter Abe</h2><p>Asisten AI, bukan pengganti dokter</p></div><button class="ib" data-act="close" aria-label="Tutup chat">' + ic('close') + '</button></div><div class="ch-l" aria-live="polite"></div><div class="ch-f"><form><textarea rows="1" maxlength="500" placeholder="Tulis pertanyaan" aria-label="Pertanyaan untuk Dokter Abe"></textarea><button class="kirim" aria-label="Kirim">' + ic('right') + '</button></form><small>Untuk usia 18 tahun ke atas. Jangan menulis nama, NIK, nomor HP, atau rekam medis. Pertanyaan diproses layanan AI pihak ketiga dan jawabannya bisa keliru.</small></div>', 'chat'), t = s.querySelector('textarea'), f = s.querySelector('form');
+    s.setAttribute('aria-label', 'Chat dengan Dokter Abe'); var kirim = function () { var q = t.value.trim(); if (!q || Chat.sibuk) return; t.value = ''; t.style.height = ''; Chat.tanya(q); };
+    f.onsubmit = function (e) { e.preventDefault(); kirim(); }; t.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); kirim(); } }; t.oninput = function () { t.style.height = ''; t.style.height = Math.min(t.scrollHeight + 3, 120) + 'px'; };
+    Chat.gambar(); if (matchMedia('(hover:hover)').matches) t.focus();
+  },
+  tanya: function (q) {
+    if (Chat.sibuk) return; var h = Chat.log.filter(function (m) { return m.t && !m.x; }).slice(-6).map(function (m) { return { r: m.r, t: m.t.slice(0, 450) }; }); Chat.log.push({ r: 'u', t: q }); Chat.sibuk = true; Chat.gambar(true);
+    api('chatAbe', q, h, Chat.id()).then(function (r) {
+      var t = r.text; if (r.kind === 'kosong') t = 'Saya belum menemukan jawabannya di data RS maupun di sumber tepercaya. Customer Care kami bisa membantu.'; if (r.kind === 'gagal') t = 'Maaf, saya belum bisa menjawab saat ini. Coba lagi sebentar, atau hubungi Customer Care.';
+      Chat.log.push({ r: 'a', t: t, k: r.kind, s: r.sources || [], g: r.suggest, e: r.emergency, x: r.kind === 'gagal' });
+    }, function (e) { Chat.log.push({ r: 'a', t: e.message, k: 'gagal', x: 1 }); }).then(function () { Chat.sibuk = false; Chat.gambar(true); Sound.play('note'); });
+  }
+};
+Acts.chat = function () { Chat.buka(); }; Acts.chatTanya = function (q) { Chat.tanya(q); };
+(function () {
+  var show = App.show, home = Pages.home.render, abeAct = Acts.abe;
+  App.show = function () { show.apply(App, arguments); Chat.tombol(); };
+  var ajak = '<br><button class="btn" data-act="chat">Tanya Abe</button>';
+  Pages.home.render = function () { var h = home.call(this); return D.ai ? h.replace(/(<p class="gelembung[^>]*>[^<]*)/, function (m) { return m + ajak; }) : h; };
+  Acts.abe = function (a, b) { abeAct(a, b); if (D.ai) document.querySelector('.gelembung').insertAdjacentHTML('beforeend', ajak); };
+})();
+
 App.start();
