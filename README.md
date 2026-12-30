@@ -5,5 +5,6 @@ Repositori ini hanya berisi tampilan (HTML, CSS, JavaScript). Data, foto, dan da
 - `index.html`, `css/`, `js/app.js`: tampilan
 - `js/api.js`: penghubung ke data
 - `js/config.js`: alamat Apps Script
+- `admin/`: pengalih ke dashboard admin
 
 Perubahan data dilakukan lewat Google Drive atau dashboard admin, bukan di sini.
