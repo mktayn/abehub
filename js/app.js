@@ -136,7 +136,7 @@ function hasAll(text, q) { text = norm(text); return norm(q).split(/\s+/).every(
 function docText(d) { return [d.name, d.specialty, d.subspecialty, d.polyclinic, d.days.join(' ')].join(' '); }
 function effective(s, day) { return (!s.from || s.from <= day) && (!s.until || s.until >= day); }
 
-/* Password website: tanda masuk disimpan di browser ini, pemeriksaannya di server */
+/* Login website: tanda masuk disimpan di browser ini, pemeriksaannya di server */
 var Site = {
   t: '', wait: null,
   get: function () { try { Site.t = localStorage.getItem('abdh_site') || Site.t; } catch (e) { } return Site.t; },
@@ -144,13 +144,20 @@ var Site = {
   /* Menampilkan halaman login; janji selesai setelah password benar */
   ask: function () {
     if (Site.wait) return Site.wait; Site.set(''); Layer.close(); if (window.Chat && Chat.hide) Chat.hide(); D = null; document.getElementById('main').innerHTML = ''; document.getElementById('foot').innerHTML = '';
-    var g = document.createElement('div'); g.id = 'gate'; g.innerHTML = '<form><img class="gate-abe" alt="" src="' + ABE.half[0] + '"><svg class="logo red"><use href="#logo"/></svg><h1>Digital Hub A. Yani</h1><p class="mute">Masukkan password untuk membuka website ini.</p><input type="text" name="username" autocomplete="username" value="digital-hub" hidden><label for="gp">Password</label><div class="gate-pw"><input class="inp" id="gp" type="password" autocomplete="current-password" maxlength="128" required aria-describedby="ge"><button type="button" aria-label="Lihat password">Lihat</button></div><p id="ge" class="gate-err" role="alert"></p><button class="btn">Masuk</button><p class="small mute">Belum tahu passwordnya? Tanyakan ke tim Marketing RS Awal Bros A. Yani.</p></form>';
-    document.body.classList.add('locked'); document.body.appendChild(g); Logo.draw(); var f = g.querySelector('form'), i = g.querySelector('#gp'), er = g.querySelector('#ge'), b = g.querySelector('.btn'), l = g.querySelector('.gate-pw button');
-    l.onclick = function () { var s = i.type === 'password'; i.type = s ? 'text' : 'password'; l.textContent = s ? 'Tutup' : 'Lihat'; l.setAttribute('aria-label', s ? 'Sembunyikan password' : 'Lihat password'); i.focus(); }; setTimeout(function () { i.focus(); }, 100);
+    var g = document.createElement('div'), eye = function (id, ac, lab) { return '<label for="' + id + '">' + lab + '</label><div class="gate-pw"><input class="inp" id="' + id + '" type="password" autocomplete="' + ac + '" maxlength="128" required aria-describedby="ge"><button type="button" aria-label="Lihat password">Lihat</button></div>'; }; g.id = 'gate';
+    g.innerHTML = '<form><img class="gate-abe" alt="" src="' + ABE.half[0] + '"><svg class="logo red"><use href="#logo"/></svg><div class="gate-in"><h1>Masuk Digital Hub</h1><p class="mute">Gunakan email dan password Anda.</p><label for="gm">Email</label><input class="inp" id="gm" name="username" type="email" autocomplete="username" maxlength="120" required>' + eye('gp', 'current-password', 'Password') + '</div><p id="ge" class="gate-err" role="alert"></p><button class="btn">Masuk</button><p class="small mute gate-tip">Belum punya akun atau lupa password? Hubungi admin Digital Hub.</p></form>';
+    document.body.classList.add('locked'); document.body.appendChild(g); Logo.draw(); var f = g.querySelector('form'), er = g.querySelector('#ge'), b = g.querySelector('.btn'), q = function (id) { return g.querySelector('#' + id); }, mail = '', old = '';
+    g.addEventListener('click', function (e) { var l = e.target.closest('.gate-pw button'); if (!l) return; var i = l.previousElementSibling, s = i.type === 'password'; i.type = s ? 'text' : 'password'; l.textContent = s ? 'Tutup' : 'Lihat'; l.setAttribute('aria-label', s ? 'Sembunyikan password' : 'Lihat password'); i.focus(); });
+    setTimeout(function () { if (q('gm')) q('gm').focus(); }, 100);
+    /* Pertama kali masuk: password sementara harus diganti */
+    var fresh = function () { g.querySelector('.gate-in').innerHTML = '<h1>Buat password baru</h1><p class="mute">Password sementara hanya untuk masuk pertama kali.</p>' + eye('g1', 'new-password', 'Password baru') + '<p class="small mute" style="margin-top:8px">Minimal 10 karakter, berisi huruf dan angka.</p>' + eye('g2', 'new-password', 'Ulangi password baru'); g.querySelector('.gate-tip').textContent = ''; b.textContent = 'Simpan dan masuk'; q('g1').focus(); };
     return (Site.wait = new Promise(function (ok) {
       f.onsubmit = function (e) {
-        e.preventDefault(); if (!i.value) return; b.disabled = true; b.textContent = 'Memeriksa...'; er.textContent = '';
-        rawApi('siteLogin', i.value).then(function (r) { Site.set(r.token); Site.wait = null; document.body.classList.remove('locked'); g.remove(); Sound.play('open'); ok(); }, function (x) { er.textContent = x.message; b.disabled = false; b.textContent = 'Masuk'; i.select(); });
+        e.preventDefault(); var n = q('g1'), t = b.textContent, r; er.textContent = '';
+        if (n) { if (n.value !== q('g2').value) { er.textContent = 'Kedua password baru tidak sama.'; q('g2').focus(); return; } r = rawApi('siteNewPassword', mail, old, n.value); }
+        else { mail = q('gm').value.trim(); old = q('gp').value; if (!mail || !old) return; r = rawApi('siteLogin', mail, old); }
+        b.disabled = true; b.textContent = 'Memeriksa...';
+        r.then(function (r) { b.disabled = false; if (r.must_change) return fresh(); Site.set(r.token); Site.wait = null; old = ''; document.body.classList.remove('locked'); g.remove(); Sound.play('open'); ok(); }, function (x) { er.textContent = x.message; b.disabled = false; b.textContent = t; (n || q('gp')).select(); });
       };
     }));
   }
