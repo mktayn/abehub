@@ -516,7 +516,7 @@ var Chat = {
   },
   tanya: function (q) {
     if (Chat.sibuk) return; var h = Chat.log.filter(function (m) { return m.t && !m.x; }).slice(-6).map(function (m) { return { r: m.r, t: m.t.slice(0, 450) }; }); Chat.log.push({ r: 'u', t: q }); Chat.sibuk = true; Chat.gambar(true);
-    api('chatAbe', q, h, Chat.id()).then(function (r) {
+    Promise.race([api('chatAbe', q, h, Chat.id()), new Promise(function (_, no) { setTimeout(function () { no(new Error('Maaf, jawabannya terlalu lama. Coba lagi sebentar, atau hubungi Customer Care.')); }, 60000); })]).then(function (r) {
       var t = r.text; if (r.kind === 'kosong') t = 'Saya belum menemukan jawabannya di data RS maupun di sumber tepercaya. Customer Care kami bisa membantu.'; if (r.kind === 'gagal') t = 'Maaf, saya belum bisa menjawab saat ini. Coba lagi sebentar, atau hubungi Customer Care.';
       Chat.log.push({ r: 'a', t: t, k: r.kind, s: r.sources || [], g: r.suggest, e: r.emergency, x: r.kind === 'gagal' });
     }, function (e) { Chat.log.push({ r: 'a', t: e.message, k: 'gagal', x: 1 }); }).then(function () { Chat.sibuk = false; Chat.gambar(true); Sound.play('note'); });
