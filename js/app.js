@@ -136,23 +136,49 @@ function hasAll(text, q) { text = norm(text); return norm(q).split(/\s+/).every(
 function docText(d) { return [d.name, d.specialty, d.subspecialty, d.polyclinic, d.days.join(' ')].join(' '); }
 function effective(s, day) { return (!s.from || s.from <= day) && (!s.until || s.until >= day); }
 
+/* Password website: tanda masuk disimpan di browser ini, pemeriksaannya di server */
+var Site = {
+  t: '', wait: null,
+  get: function () { try { Site.t = localStorage.getItem('abdh_site') || Site.t; } catch (e) { } return Site.t; },
+  set: function (t) { Site.t = t; try { if (t) localStorage.setItem('abdh_site', t); else localStorage.removeItem('abdh_site'); } catch (e) { } },
+  /* Menampilkan halaman login; janji selesai setelah password benar */
+  ask: function () {
+    if (Site.wait) return Site.wait; Site.set(''); Layer.close(); if (window.Chat && Chat.hide) Chat.hide(); D = null; document.getElementById('main').innerHTML = ''; document.getElementById('foot').innerHTML = '';
+    var g = document.createElement('div'); g.id = 'gate'; g.innerHTML = '<form><img class="gate-abe" alt="" src="' + ABE.half[0] + '"><svg class="logo red"><use href="#logo"/></svg><h1>Digital Hub A. Yani</h1><p class="mute">Masukkan password untuk membuka website ini.</p><input type="text" name="username" autocomplete="username" value="digital-hub" hidden><label for="gp">Password</label><div class="gate-pw"><input class="inp" id="gp" type="password" autocomplete="current-password" maxlength="128" required aria-describedby="ge"><button type="button" aria-label="Lihat password">Lihat</button></div><p id="ge" class="gate-err" role="alert"></p><button class="btn">Masuk</button><p class="small mute">Belum tahu passwordnya? Tanyakan ke tim Marketing RS Awal Bros A. Yani.</p></form>';
+    document.body.classList.add('locked'); document.body.appendChild(g); Logo.draw(); var f = g.querySelector('form'), i = g.querySelector('#gp'), er = g.querySelector('#ge'), b = g.querySelector('.btn'), l = g.querySelector('.gate-pw button');
+    l.onclick = function () { var s = i.type === 'password'; i.type = s ? 'text' : 'password'; l.textContent = s ? 'Tutup' : 'Lihat'; l.setAttribute('aria-label', s ? 'Sembunyikan password' : 'Lihat password'); i.focus(); }; setTimeout(function () { i.focus(); }, 100);
+    return (Site.wait = new Promise(function (ok) {
+      f.onsubmit = function (e) {
+        e.preventDefault(); if (!i.value) return; b.disabled = true; b.textContent = 'Memeriksa...'; er.textContent = '';
+        rawApi('siteLogin', i.value).then(function (r) { Site.set(r.token); Site.wait = null; document.body.classList.remove('locked'); g.remove(); Sound.play('open'); ok(); }, function (x) { er.textContent = x.message; b.disabled = false; b.textContent = 'Masuk'; i.select(); });
+      };
+    }));
+  }
+};
+var rawApi = api;
+/* Semua permintaan data lewat siteCall. Bila terkunci, minta password lalu muat ulang seluruh isi. */
+api = function (fn) {
+  return rawApi('siteCall', Site.get(), fn, [].slice.call(arguments, 1)).catch(function (e) { if (!/SITE_LOCKED/.test(e.message)) throw e; if (fn !== 'getPublicData') App.relock(); throw e; });
+};
+
 var App = {
   page: 'home', id: '',
+  relock: function () { if (Site.wait) return; Site.ask().then(App.open); },
   start: function () {
     var seen = null; try { seen = sessionStorage.getItem('abdh_splash'); sessionStorage.setItem('abdh_splash', '1'); } catch (e) { }
     var t0 = Date.now(), min = seen ? 0 : 1300, sp = document.getElementById('splash'), off = function () { if (sp.className) return; sp.className = 'off'; Sound.play('open'); setTimeout(function () { sp.remove(); }, 700); };
     setTimeout(off, 4000); App.page = Pages[BOOT.p] ? BOOT.p : 'home'; App.id = BOOT.id || ''; App.shell(); document.getElementById('main').innerHTML = '<div class="wrap pg">' + skel(8) + '</div>';
     if (google.script.history) google.script.history.setChangeHandler(function (e) { var p = e.location.parameter || {}; App.show(Pages[p.p] ? p.p : 'home', p.id || '', false, true); });
-    App.load().then(function () { App.shell(); App.show(App.page, App.id, false); setTimeout(off, Math.max(0, min - (Date.now() - t0))); setTimeout(App.ping, 1500); setInterval(App.ping, 120000); }, function (e) {
-      off(); document.getElementById('main').innerHTML = '<div class="wrap pg">' + empty('sync', 'Data belum dapat dimuat', esc(e.message), '<button class="btn" data-act="retry">Coba lagi</button>') + '</div>';
-    });
+    App.open = function () { document.getElementById('main').innerHTML = '<div class="wrap pg">' + skel(8) + '</div>'; return App.load().then(function () { App.shell(); App.show(App.page, App.id, false); setTimeout(off, Math.max(0, min - (Date.now() - t0))); setTimeout(App.ping, 1500); if (!App.timer) App.timer = setInterval(App.ping, 120000); }, function (e) {
+      off(); if (/SITE_LOCKED/.test(e.message)) { App.relock(); return; } document.getElementById('main').innerHTML = '<div class="wrap pg">' + empty('sync', 'Data belum dapat dimuat', esc(e.message), '<button class="btn" data-act="retry">Coba lagi</button>') + '</div>';
+    }); }; App.open();
     ['pointerdown', 'keydown', 'scroll'].forEach(function (n) { addEventListener(n, function () { App.active = Date.now(); }, { passive: true }); }); App.active = Date.now();
   },
   load: function () { return api('getPublicData').then(function (d) { D = d; Logo.set(d.assets); }); },
   /* Memeriksa perubahan dari Google Sheets & Drive tanpa memuat ulang halaman */
   ping: function () {
     if (document.hidden || Date.now() - App.active > 900000 || !D) return;
-    google.script.run.withSuccessHandler(function (r) { if (r && r.now) { Clock.off = Math.abs(r.now - Date.now()) > 20000 ? r.now - Date.now() : 0; tick(); } if (!r || r.version === D.version) return; App.load().then(function () { if (Layer.isOpen() || (document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName))) { App.stale = true; return; } App.refresh(); toast('Informasi terbaru sudah dimuat'); }, function () { }); }).withFailureHandler(function () { }).pingSync();
+    google.script.run.withSuccessHandler(function (r) { if (r && r.now) { Clock.off = Math.abs(r.now - Date.now()) > 20000 ? r.now - Date.now() : 0; tick(); } if (!r || r.version === D.version) return; App.load().then(function () { if (Layer.isOpen() || (document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName))) { App.stale = true; return; } App.refresh(); toast('Informasi terbaru sudah dimuat'); }, function () { }); }).withFailureHandler(function (e) { if (/SITE_LOCKED/.test(String(e && e.message))) App.relock(); }).siteCall(Site.get(), 'pingSync', []);
   },
   refresh: function () { App.stale = false; var y = scrollY; App.shell(); App.show(App.page, App.id, false, true); scrollTo(0, y); },
   shell: function () {
@@ -172,7 +198,8 @@ var App = {
 var Acts = {
   close: function () { Layer.close(); if (App.stale) App.refresh(); }, retry: function () { location.reload(); }, skip: function () { document.getElementById('main').focus(); },
   sound: function () { Sound.toggle(); App.shell(); }, vprev: function () { Viewer.step(-1); }, vnext: function () { Viewer.step(1); }, vzoom: function () { Viewer.zoom(Viewer.z >= 3 ? 1 : Viewer.z * 1.7); },
-  menu: function () { Sound.play('menu'); Layer.open('<div class="hd"><svg class="logo red" style="margin-right:auto"><use href="#logo"/></svg><button class="ib" data-act="close" aria-label="Tutup menu">' + ic('close') + '</button></div><ul>' + NAV.map(function (n) { return '<li><a ' + link(n[0]) + (App.page === n[0] ? ' class="on"' : '') + '>' + ic(n[2]) + n[1] + '</a></li>'; }).join('') + '</ul>', 'menu'); },
+  menu: function () { Sound.play('menu'); Layer.open('<div class="hd"><svg class="logo red" style="margin-right:auto"><use href="#logo"/></svg><button class="ib" data-act="close" aria-label="Tutup menu">' + ic('close') + '</button></div><ul>' + NAV.map(function (n) { return '<li><a ' + link(n[0]) + (App.page === n[0] ? ' class="on"' : '') + '>' + ic(n[2]) + n[1] + '</a></li>'; }).join('') + (Site.get() ? '<li><a href="#" data-act="siteOut">' + ic('close') + 'Keluar</a></li>' : '') + '</ul>', 'menu'); },
+  siteOut: function () { App.relock(); },
   search: function () { var s = Layer.open('<h2 style="margin-bottom:14px">Cari informasi</h2><input class="inp" type="search" placeholder="Nama dokter, spesialisasi, layanan" aria-label="Kata kunci" autofocus><div class="res" style="margin-top:12px"></div>', 'find-s'); var i = s.querySelector('input'), r = s.querySelector('.res'); i.oninput = debounce(function () { r.innerHTML = findAll(i.value); }, 180); },
   share: function (a) { var x = a.split('|'), u = shareUrl(x[0], x[1]), t = x.slice(2).join('|'); Layer.open('<h2>Bagikan</h2><p class="mute" style="margin:6px 0 18px">' + esc(t) + '</p><div class="flt" style="margin:0"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(t + '\n' + u) + '">WhatsApp</a><button class="btn line" data-act="copy" data-arg="' + esc(u) + '">Salin tautan</button></div>'); },
   copy: function (u) { copyText(u).then(function (ok) { Layer.close(); toast(ok ? 'Tautan disalin' : 'Tautan tidak dapat disalin otomatis', ok ? '' : 'err'); }); }
