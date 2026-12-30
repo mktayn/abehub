@@ -113,7 +113,7 @@ section.sec{padding:60px 0}section.sec+.sec{padding-top:8px}.sec.alt{background:
 .gdg{background:linear-gradient(180deg,#002B49,#00677A 60%,#00A6AF);position:relative}.gdg .tempel{height:clamp(420px,86vh,820px);display:grid;place-items:end center;overflow:hidden;position:relative}.gdg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.gdg .tempel:after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(180deg,transparent,rgba(0,43,73,.9))}.gdg .ket{position:relative;z-index:1;color:#fff;text-align:center;padding:0 20px 44px;max-width:720px}.gdg h2{color:#fff;font-size:clamp(1.8rem,4.4vw,3.4rem)}
 
 /* Slogan di kaki halaman */
-#foot{background:linear-gradient(165deg,#002B49 30%,#004861 60%,#00677A);overflow:hidden}#foot .c p,#foot .b{color:#DCEBEE}.slog{height:auto;aspect-ratio:1000/184;width:min(760px,100%);margin:44px 0 6px;background:linear-gradient(90deg,#fff,#5FD6DA 50%,#00B1B8);-webkit-mask:var(--slog) left center/contain no-repeat;mask:var(--slog) left center/contain no-repeat}.gerak{color:#fff;font-weight:500;min-height:44px;padding:0;text-decoration:underline;text-underline-offset:4px}
+#foot{background:linear-gradient(165deg,#002B49 30%,#004861 60%,#00677A);overflow:hidden}#foot .c p,#foot .b{color:#DCEBEE}.slog{height:auto;aspect-ratio:1000/184;width:min(230px,62%);margin:34px 0 0;background:linear-gradient(90deg,#fff,#5FD6DA 50%,#00B1B8);-webkit-mask:var(--slog) left center/contain no-repeat;mask:var(--slog) left center/contain no-repeat}#foot .b{margin-top:22px}
 
 /* Kartu dan detail */
 .svc .im>.ic{transition:transform .7s var(--out)}.svc:hover .im>.ic{transform:rotate(90deg) scale(1.15)}.svc .im img,.doc .ph-box img{transition:opacity .4s,transform .8s var(--out)}.svc:hover .im img,.doc:hover .ph-box img{transform:scale(1.06)}
@@ -135,7 +135,7 @@ section.sec{padding:60px 0}section.sec+.sec{padding-top:8px}.sec.alt{background:
 .mo #top:after{animation:maju linear both;animation-timeline:scroll(root)}@keyframes maju{to{transform:none}}
 .mo .gdg{height:210vh}.mo .gdg .tempel{position:sticky;top:0;height:100vh}.mo .gdg{view-timeline:--gdg block}.mo .gdg .foto{position:absolute;inset:0;animation:lensa linear both;animation-timeline:--gdg;animation-range:entry 30% contain 80%}.mo .gdg .ket{animation:naik2 linear both;animation-timeline:--gdg;animation-range:contain 45% contain 85%}@keyframes lensa{from{clip-path:circle(13% at 50% 46%)}to{clip-path:circle(78% at 50% 50%)}}@keyframes naik2{from{opacity:0;transform:translateY(70px)}}
 .mo .hero .b1{animation:membesar linear both;animation-timeline:scroll(root);animation-range:0 90vh}@keyframes membesar{to{scale:1.5}}
-.mo .slog{animation:tulis linear both;animation-timeline:view();animation-range:entry 20% cover 42%}@keyframes tulis{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.mo .slog{animation:tulis linear both;animation-timeline:view();animation-range:entry 0% entry 100%}@keyframes tulis{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 }
 .gdg .foto{position:absolute;inset:0}
 /* Pindah halaman */

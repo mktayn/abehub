@@ -424,10 +424,9 @@ var Gerak = {
   }, { rootMargin: '0px 0px -7% 0px' }),
   hitung: function (b) { var n = b && /^\d+$/.test(b.textContent) ? +b.textContent : 0, t0 = performance.now(); if (!n || !Gerak.on) return; (function f(t) { var k = Math.min(1, Math.max(0, t - t0) / 1100); b.textContent = Math.round(n * (1 - Math.pow(1 - k, 4))); if (k < 1) requestAnimationFrame(f); })(t0); }
 };
-Gerak.set(store('abdh_gerak') !== '0');
+Gerak.set(true);
 /* Setelah selesai masuk, lepaskan kelas supaya efek sentuh kembali normal */
 document.addEventListener('animationend', function (e) { var c = e.target.classList; if (e.pseudoElement) return; if (c.contains('rv') && c.contains('in')) c.remove('rv', 'in'); if (e.animationName === 'lompat') e.target.closest('.abe').classList.remove('hop'); });
-Acts.gerak = function () { var v = !Gerak.on; store('abdh_gerak', v ? '1' : '0'); Gerak.set(v); App.shell(); toast(v ? 'Animasi aktif' : 'Animasi dimatikan'); };
 
 function abeImg(k) { var a = ABE[k]; return '<img alt="" src="' + a[3] + '" style="left:' + a[0] + '%;top:' + a[1] + '%;width:' + a[2] + '%">'; }
 function abe() { return '<button class="abe" data-act="abe" aria-label="Dokter Abe. Ketuk untuk pesan berikutnya"><span class="tubuh"><span class="lengan"><span class="telapak">' + abeImg('hand') + '</span>' + abeImg('arm') + '</span>' + abeImg('body') + '<span class="mata">' + abeImg('eyeL') + abeImg('eyeR') + '<span class="pupil">' + abeImg('pupL') + abeImg('pupR') + '</span></span></span></button>'; }
@@ -453,7 +452,7 @@ empty = function (icon, t, s, btn) { return '<div class="empty">' + abeHalf() + 
     return d.innerHTML;
   };
   App.shell = function () {
-    shell.apply(App, arguments); var f = document.querySelector('#foot .b'); f.insertAdjacentHTML('beforebegin', '<div class="slog" role="img" aria-label="diawalbrosaja"></div>' + (Gerak.sistem ? '<button class="gerak" data-act="gerak">' + (Gerak.on ? 'Matikan animasi' : 'Nyalakan animasi') + '</button>' : ''));
+    shell.apply(App, arguments); var f = document.querySelector('#foot .b'); f.insertAdjacentHTML('beforebegin', '<div class="slog" role="img" aria-label="diawalbrosaja"></div>');
   };
   App.refresh = function () { diam = true; try { refresh.apply(App, arguments); } finally { diam = false; } };
   App.show = function (p, id, push, hist) {
